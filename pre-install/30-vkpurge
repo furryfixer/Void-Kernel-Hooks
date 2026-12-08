@@ -10,5 +10,5 @@ vkpurge list | grep -v linux > /tmp/vkplist
 while IFS= read -r line; do 
 	vkpurge rm $line
 done < /tmp/vkplist
-rm /tmp/vkplist
+rm -f /tmp/vkplist
 exit 0
