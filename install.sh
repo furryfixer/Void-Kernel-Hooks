@@ -11,22 +11,25 @@ created in \boot for the current kernel in a chosen xbps package.
 The unchanging names for the links will be \"vmlinuz-linux\" and
 \"initramfs-linux.img\". Running of update-grub or grub-mkconfig
 will become optional with kernel updates. Problems are rare, but
-could make your system unbootable. Use at your own risk! The
-default kernel linked will change with upgrades, but track a
-desired kernel meta package or series. Examples include 
-(linux|linux-lts|linux-mainline|linux6.12). Default links will
-ignore upgrades to other kernels in /boot regardless of version
-numbers. This allows multiple kernel packages to co-exist without
-randomly altering the boot default series. With the \"no series\"
-option, the unchanging link name will point to the most recently
-updated kernel, regardless of series, which matches the previous
-behavior for Void-Kernel-Hooks scripts. To undo all changes,
-run the provided \"uninstall.sh\" script.
+could make your system unbootable. Use at your own risk! If 
+\"no series\" is selected, the default link will always be to the
+most recently updated kernel. If a specific series is selected,
+the boot default link will only change to updates within that
+series, whether multiple xbps kernel series are installed or not.
+Example defaults include:
+(linux|linux-lts|linux-mainline|linux6.12).
+To undo all changes, run the provided \"uninstall.sh\" script.
 
 Do you wish to continue?
 Press [y/n] and <ENTER>."
 read yn
 [[ $yn != [Yy] ]] && exit 1
+#----
+hook_install () { # $1 is filename, #2 is target "/dir/" with trailing slash 
+	cp -v $1 $2
+	chmod 0755 ${2}${1}
+}
+#----
 # user must be root
 if [ "$(id -u)" != "0" ]; then
    echo "Installation must be run as root. Exiting"
@@ -45,37 +48,35 @@ Exiting...
 "
 	exit 1
 fi
-echo "
-The option is offered to prevent dracut from calling
-update-grub/grub-mkconfig after kernel updates, since this is
-unnecessary when using these hooks. Even when disabled, you
-retain the ability to run \"sudo update-grub\" at any time.
-Be aware that if the grub.cfg/menu pointing to this partition
-resides on another boot partition, we are not generating it here,
-and you will not be preventing update-grub from running on THAT 
-partition by hooks or option settings on THIS one. This may be all
-the more reason to turn off update-grub when updating kernels on
-THIS partition. If approved, pre-existing hooks \"50-efibootmgr\"
-and \"50-grub\" will be removed. This allows any custom edits to
-grub.cfg to be preserved, and may significantly speed up updates
-if there are many bootable partitions and os-prober is in use.
-See README.md or Github repo Readme for guidance on generating
-a suitable grub.cfg for this option, whether custom editing or not.
+echo "-------------------------------------------------------
 
-Given this information, Disable dracut's use of update-grub?
+Prevent \"grub-mkconfig\" or \"update-grub\" auto execution?
+
+See README.md or Github repo Readme for details. Automatic
+running of update-grub/grub-mkconfig after kernel updates can
+be disabled. Even when disabled, you retain the ability to run
+\"sudo update-grub\" at any time. This option is recommended
+for speed, to preserve custom edits to /boot/grub/grub.cfg,
+or if the /boot/grub/grub.cfg on this filesystem is NOT the
+default one used by grub. This option is NOT recommended if
+multiple xbps kernel series packages will co-exist on this
+same /boot filesystem. If approved, pre-existing hooks
+\"50-efibootmgr\" and \"50-grub\" will be removed.
+
+Given this information, Disable automatic update-grub?
 Press [y/n] and <ENTER>."
 read yn				
 if [[ $yn = [Yy] ]]; then
 	rm_grub_hook=1
 	echo "
-update-grub will NOT run with dracut
+update-grub will NOT run automatically with kernel updates
 
 Press <Enter> to continue..."
 	read a
 else
 	rm_grub_hook=0
 	echo "
-update-grub will continue to run with dracut.
+update-grub will continue to run with kernel updates.
 If hooks previously removed, grub/efibootmgr will be reinstalled.
 
 Press <Enter> to continue..."
@@ -93,63 +94,42 @@ Reinstalling efibootmgr to restore efibootmgr hooks"
 		xbps-install -yf efibootmgr
 	fi
 fi
-echo "
-
-Installing Void kernel hooks...
-Collating new files...
-"
-echo "/etc/kernel.d/post-install/30-update-links
-/etc/kernel.d/pre-install/30-vkpurge
-/etc/kernel.d/post-remove/30-repair-links
-/etc/kernel.d/pre-install/20-rm_grub
-/etc/kernel.d/pre-remove/20-rm_grub" > /tmp/vkh-targets
-
-echo "post-install/30-update-links
-pre-install/30-vkpurge
-post-remove/30-repair-links
-pre-install/20-rm_grub
-pre-remove/20-rm_grub
-kernel-set-default" > /tmp/vkh-src
-
-fullpathfound=true
-while IFS= read -r fname; do ## Assume full path if git clone
+echo "30-vkpurge
+40-update-links
+40-repair-links
+20-rm_grub
+krnl-series-set-dflt" > /tmp/vkh-src
+if [[ $rm_grub_hook -eq 0 ]]; then
+	sed -i '/20-rm-grub/d' /tmp/vkh-src
+fi
+while IFS= read -r fname; do
 	if [[ ! -f "$fname" ]]; then
-		fullpathfound=false
-		break 
-	fi
-done < "/tmp/vkh-src"
-if [[ $fullpathfound = false ]]; then ## check for individual files instead of git clone
-	echo "30-update-links
-30-vkpurge
-30-repair-links
-20-rm_grub
-20-rm_grub
-kernel-set-default" > /tmp/vkh-src
-	while IFS= read -r fname; do
-		if [[ ! -f "$fname" ]]; then
-			echo "install.sh must be run from within directory containing the git clone
-or a download directory with all new hooks and the \"kernel-set-default\" file present.
+		echo "install.sh must be run from within directory containing the git clone
+or a download directory with all new hooks and the \"krnl-series-set-dflt\" file present.
 One or more required files not found in $(pwd).
   
 Exiting...
 "
-			exit 1
-		fi
-	done < "/tmp/vkh-src"
-fi
-## Files confirmed present
-if [[ $rm_grub_hook -eq 1 ]]; then
-	sed -i '6,$d' /tmp/vkh-src ## remove kernel-set-default
-else
-	sed -i '4,$d' /tmp/vkh-src ## remove 20_rm_grub
-	sed -i '4,$d' /tmp/vkh-targets
-fi
-while IFS= read -r src <&3 && IFS= read -r target <&4; do
-	cp -v "$src" "$target"
-	chmod 0755 "$target"		
-done 3< /tmp/vkh-src 4< /tmp/vkh-targets
-rm -f /tmp/vkh-targets
+		exit 1
+	fi
+done < "/tmp/vkh-src"
 rm -f /tmp/vkh-src
+# Remove renamed files from previous versions if present
+rm -vf /etc/kernel.d/post-install/30-update-links
+rm -vf /etc/kernel.d/post-remove/30-repair-links
+rm -vf /etc/kernel.d/pre-install/30-vkpurge
+echo "
+
+Installing Void kernel hooks...
+"
+hook_install 30-vkpurge  /etc/kernel.d/post-install/
+hook_install 30-vkpurge  /etc/kernel.d/post-remove/
+hook_install 40-update-links  /etc/kernel.d/post-install/
+hook_install 40-repair-links /etc/kernel.d/post-remove/
+if [[ $rm_grub_hook -eq 1 ]]; then
+	hook_install 20-rm_grub  /etc/kernel.d/pre-install/
+	hook_install 20-rm_grub  /etc/kernel.d/pre-remove/
+fi
 ## Check PATH
 if grep -q "/usr/local/bin" <<< $PATH; then
 	prefix="/usr/local/bin"
@@ -157,25 +137,27 @@ if grep -q "/usr/local/bin" <<< $PATH; then
 else
 	prefix="/usr/bin"
 fi
-cp -v kernel-set-default ${prefix}/kernel-set-default
-chmod 0755 ${prefix}/kernel-set-default
+rm -vf ${prefix}/kernel-set-default # previous name
+cp -v krnl-series-set-dflt ${prefix}/krnl-series-set-dflt
+chmod 0755 ${prefix}/krnl-series-set-dflt
 echo "
 ------------------------------------------------------
 If no errors, hooks were successfully installed, but a
-first-run version of \"kernel-set-default\" is needed
+first-run version of \"krnl-series-set-dflt\" is needed
 to activate them, and follows below.
 ------------------------------------------------------
 "
 echo "
 You will now be asked which kernel package series is to be used
-as default for grub boot. The default will follow updates to
-the relevant xbps kernel package. The default may be a 
-meta package (linux|linux-lts|linux-mainline) or a specific series
-(e.g linux6.18). Designating a default series prevents being led
-astray by updates to non-default packages, which may install kernels
-with later/higher version numbers in /boot. If \"no series\" is
-chosen, the default will link to the kernel most recently installed
-or updated by xbps, regardless of package/series.
+as the boot default for grub on this partition. The default will
+follow updates to the relevant xbps kernel package. The default may
+be a meta-package (linux|linux-lts|linux-mainline) or a specific
+series (e.g linux6.18). Designating a default series prevents being
+led astray by updates to non-default packages, for which xbps may
+provide more recent kernel updates than for the default series.
+If \"no series\" is chosen, the default will link to the kernel
+most recently installed or updated by xbps, regardless of
+package/series or version number.
 
 Press <Enter> to continue..."
 read a
@@ -198,7 +180,7 @@ echo "
 If a desired kernel package does not appear in this local list, choose
 an alternative or \"no series\" for now, and after this installer completes,
 xbps-install the missing kernel package or metapackage. After that,
-separately run \"kernel-set-default\" from the command line.
+separately run \"krnl-series-set-dflt\" from the command line.
 "
 i=1
 while IFS= read -r kseries; do
@@ -241,13 +223,17 @@ if [[ $yn = [Yy] ]]; then
 Matching kernel version or initramfs in /boot does not exist for $kdefault.
 Unable to set default. Package may need updated or is broken.
 Install will finish without default set, but you will need to run
-\"kernel-set-default\" separately after.
+\"krnl-series-set-dflt\" separately after.
 "
 			kdefault=""
 		else 
+			clear
+			echo "The following default links will be created:
+"
 			ln -svf /boot/$INITRAMFS /boot/initramfs-linux.img
 			ln -svf /boot/$VMLINUZ /boot/vmlinuz-linux
-			echo "The \"vmlinuz-linux\" default now linked to the current kernel for
+			echo "
+The \"vmlinuz-linux\" default now linked to the current kernel for
 --  $kdef_verbose  --"
 		fi
 	fi
@@ -256,14 +242,16 @@ else
 	echo "
 A DEFAULT WAS NOT SET! If only updating one kernel at a time, and no 
 meta-package, this is fine. The default will always link the most recent 
-kernel installed. Otherwise, consider running \"kernel-set-default\" 
+kernel installed. Otherwise, consider running \"krnl-series-set-dflt\" 
 separately after this script exits.
 	
 Press <Enter>..."
 	read a
 fi
 if [[ $kdefault = "" ]]; then
-	echo "Linking default to latest kernel in /boot" 
+	clear
+	echo "Linking default to latest kernel in /boot
+" 
 	ls -c /boot/vmlinu* | grep -v '\-linux' > /tmp/vmlinuz
 	while IFS= read -r vmline; do
     		versn_match=$(cut -d'-' -f2- <<< $vmline)
@@ -275,32 +263,68 @@ if [[ $kdefault = "" ]]; then
 	done < /tmp/vmlinuz
 	rm -f /tmp/vmlinuz
 fi
-## End kernel-set-default first run
+## End krnl-series-set-dflt first run
 echo "
-If no errors, Void-Kernel-Hooks installation succeeded."
+If no errors, Void-Kernel-Hooks installation succeeded.
+
+If grub boots from a config file on a partition other than
+this one, you will need to manually run sudo update-grub once
+from the other partition, or edit the relevant grub.cfg file on
+that partition to add the new link names \"vmlinuz-linux\" and
+\"initramfs-linux.img\" for the current root partition.
+
+Press <Enter> to continue
+-----------------------------"
+read a
+if [[ ! -f "/boot/grub/grub.cfg" ]]; then
+	run_grub_update=false  # Do not update if does not exist already
+	echo "No /boot/grub/grub.cfg is found on this filesystem,
+Run update-grub manually after this script exits if you need to
+create it (not necessary if grub uses a config file on another
+partition)."
+else # grub.cfg exists
+	run_grub_update=true
+	if [[ $rm_grub_hook -eq 1 ]]; then
+		stanza_found=false 
+		if  grep -Fq "initramfs-linux.img" /boot/grub/grub.cfg ; then
+			ROOT_DEV=$(findmnt -no SOURCE /)
+			ROOT_UUID=$(findmnt -no UUID /)
+			root_vmlinux=$(grep "$ROOT_DEV" /boot/grub/grub.cfg | grep -F "vmlinuz-linux")
+			if [[ -z "$root_vmlinux" ]]; then
+				 root_vmlinux=$(grep "$ROOT_UUID" /boot/grub/grub.cfg | grep -F "vmlinuz-linux")
+			fi
+			[[ -n "$root_vmlinux" ]] &&	stanza_found=true
+		fi
+		if "$stanza_found"; then
+			run_grub_update=false
+			echo "
+A stanza with \"vmlinuz-linux\" was found for this root partition 
+in /boot/grub/grub.cfg"
+		else
+			echo "
+The required stanza with \"vmlinuz-linux\" and \"initramfs-linux.img\"
+is not detected in \"/boot/grub/grub.cfg\" for this root partition.
+update-grub will be forced to run once to create it. This will overwrite
+any customizations previously made to this file. A backup of the current
+file will be made and named \"/boot/grub/grub-cfg-bk\"."
+			cp /boot/grub/grub.cfg /boot/grub/grub-cfg-bk
+		fi
+	fi
+fi
+if [[ $run_grub_update = true ]]; then
+	echo "
+update-grub will run following this script"
+else
+	echo "
+update-grub will NOT run immediately after this script"
+fi
 echo "
 A script is provided in the git repository to uninstall
 Void-kernel-hooks. Run as root or sudo \"uninstall.sh\".
-"
-if [[ $rm_grub_hook -eq 0 ]]; then
-	echo "
-update-grub will now be triggered as installer completes.
-Press <Enter> to continue..."
-	read a
+
+Press <Enter> to continue"
+read a
 	echo "Exiting...
 "
-	exec update-grub
-else ## disabling automatic update-grub
-	echo "
-***NOTE: Since you are preserving your existing grub.cfg file, you
-MUST manually edit it to modify the default (or add a) stanza with
-	 \"vmlinuz-linux\" and \"initramfs-linux\"
-instead of version numbers. You only need to do this once, but should
-do it now, or run sudo update-grub, before any kernels are removed,
-or the system could become unbootable!
-You have been warned!
-"
-fi
-echo "
-Exiting..."
+[[ $run_grub_update = true ]] && exec update-grub
 exit
