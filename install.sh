@@ -52,16 +52,17 @@ echo "-------------------------------------------------------
 
 Prevent \"grub-mkconfig\" or \"update-grub\" auto execution?
 
-See README.md or Github repo Readme for details. Automatic
-running of update-grub/grub-mkconfig after kernel updates can
-be disabled. Even when disabled, you retain the ability to run
-\"sudo update-grub\" at any time. This option is recommended
-for speed, to preserve custom edits to /boot/grub/grub.cfg,
-or if the /boot/grub/grub.cfg on this filesystem is NOT the
-default one used by grub. This option is NOT recommended if
-multiple xbps kernel series packages will co-exist on this
-same /boot filesystem. If approved, pre-existing hooks
-\"50-efibootmgr\" and \"50-grub\" will be removed.
+See README.md or Github repo Readme for details. Since the 
+default link name never changes, running of update-grub after
+kernel updates can be disabled. Even when disabled, you retain
+the ability to run \"sudo update-grub\" at any time. This
+option is recommended for speed, to preserve custom edits to
+/boot/grub/grub.cfg, or if the /boot/grub/grub.cfg on this
+filesystem is NOT the default one used by grub. This option
+is NOT recommended if multiple xbps kernel series packages
+will co-exist on this same /boot filesystem. If approved,
+pre-existing hooks \"50-efibootmgr\" and \"50-grub\" will
+be removed.
 
 Given this information, Disable automatic update-grub?
 Press [y/n] and <ENTER>."
