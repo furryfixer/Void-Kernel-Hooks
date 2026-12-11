@@ -14,17 +14,10 @@ echo "VOID_KERNEL_HOOKS Uninstall
 This script will remove extra /etc/kernel.d/ hooks installed by
 Void-Kernel-Hooks. If grub or efibootmgr hooks are missing, their
 respective packages will be reinstalled. All other associated files
-will be removed with the exception of two links in /boot. These are
-NOT removed, because this could make the partition unbootable,
-especially wih a stripped-down customized \"grub.cfg\". Also, if you
-boot from another partition, running update-grub on this one will NOT
-make this partition bootable.
-
-For this reason, you will need to assume the responsibility of manually
-removing \"\boot\vmlinuz-linux\" and \"\boot\initramfs-linux.img\" and
-making sure your boot configuration is good. If grub uses the grub.cfg
-file from THIS partition, running of sudo update-grub after link removal
-should be sufficient, but double-check BEFORE rebooting.
+will be removed, including the two links in /boot. This could leave
+the system unbootable, so if /boot/grub/grub.cfg exists, on exiting,
+the script will invoke update-grub. The grub.cfg file overwritten
+will be backed up to /boot/grub/grub-cfg-bk.
 
 Do you wish to continue?
 
@@ -46,18 +39,34 @@ fi
 echo "
 Uninstalling Void-Kernel-Hooks...
 "
+# Remove renamed files from previous versions if present
 rm -vf /etc/kernel.d/post-install/30-update-links
-rm -vf /etc/kernel.d/pre-install/30-vkpurge
 rm -vf /etc/kernel.d/post-remove/30-repair-links
+rm -vf /etc/kernel.d/pre-install/30-vkpurge
+rm -vf /usr/local/bin/kernel-set-default
+rm -vf /usr/bin/kernel-set-default
+#
+rm -vf /etc/kernel.d/post-install/30-vkpurge
+rm -vf /etc/kernel.d/post-install/40-update-links
+rm -vf /etc/kernel.d/post-remove/30-vkpurge
+rm -vf /etc/kernel.d/post-remove/40-repair-links
 rm -vf /etc/kernel.d/pre-install/20-rm_grub
 rm -vf /etc/kernel.d/pre-remove/20-rm_grub
 rm -vf /etc/krnl-series-default
-rm -vf /usr/local/bin/kernel-set-default
-rm -vf /usr/bin/kernel-set-default
+rm -vf /usr/local/bin/krnl-series-set-dflt
+rm -vf /usr/bin/krnl-series-set-dflt
 rm -vf /etc/knrl-series-default
-
+rm -vf /boot/vmlinuz-linux
+rm -vf /boot/initramfs-linux.img
 echo "
-Files installed by Void-Kernel-Hooks except links in /boot successfully removed.
+Files installed by Void-Kernel-Hooks successfully removed.
 
-Exiting..."
-exit 0
+Press <Enter> to finish and exit"
+read a
+echo "Exiting...
+"
+if [[ -f /boot/grub/grub.cfg ]]; then
+	cp -v /boot/grub/grub.cfg /boot/grub/grub-cfg-bk	
+	exec update-grub
+fi
+exit
