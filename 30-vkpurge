@@ -1,5 +1,6 @@
 #!/bin/bash
-# /etc/kernel.d/pre-install/30-vkpurge
+# /etc/kernel.d/post-install/30-vkpurge
+# /etc/kernel.d/post-remove/30-vkpurge
 # Part of Void-Kernel-Hooks, under GPL-3.0 license
 # Hook to remove all but one kernel for each currently
 # installed kernel series xbps package. The currently
