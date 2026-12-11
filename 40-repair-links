@@ -1,5 +1,5 @@
 #!/bin/bash
-# /etc/kernel.d/post-remove/30-repair-links
+# /etc/kernel.d/post-remove/40-repair-links
 # Part of Void-Kernel-Hooks, under GPL-3.0 license
 # Hook to reset broken links set previously by 30-update-links
 # If broken, links to most recently updated kernel.
