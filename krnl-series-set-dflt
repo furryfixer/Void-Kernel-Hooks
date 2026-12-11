@@ -2,22 +2,22 @@
 clear
 echo "
 ######################################################
-# KERNEL-SET-DEFAULT by furryfixer (William Rueger)
+# KRNL-SERIES-SET-DFLT by furryfixer (William Rueger)
 # For Void Linux only! Part of Void-Kernel-Hooks and
 # may not function as expected without it.
 # Provided under GPL-3.0 License
 ###################################################### 
 
-Run with root permissions to establish the kernel package
-series to be used as default for grub boot. The goal is for
-the default to follow updates to the relevant xbps kernel
-package, instead of locking to a specific (older) subrelease. 
-The default may be a meta package (linux|linux-lts|linux-mainline)
-or a specific series (e.g linux6.18). The default will stay
-linked to one series without being led astray by updates from
-non-default packages, which may install kernels with later/higher
-numbers in /boot. If \"no series\" is chosen, the default will
-link to the kernel most recently installed or updated by xbps.
+Run with root permissions to establish the kernel package series
+to be used as default for grub boot. The goal is to allow the
+default to follow updates within the relevant kernel series or
+meta-package. If other kernel package series are installed,
+they will update, but be prevented from switching the boot default
+away from the desired series. The default may be a meta package
+(linux|linux-lts|linux-mainline) or a specific series
+(e.g linux6.18). If \"no series\" is chosen, the default will link
+to the kernel most recently installed or updated by xbps, without
+regard to meta-package or series.
 
 Press <Enter> to continue."
 read a
