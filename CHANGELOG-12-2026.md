@@ -2,7 +2,7 @@ The hooks themselves and their functionality are essentially unchanged.
 
 The repo was restructured to contain a simple collection of files without the directory tree. This discourages installing the scripts manually without the install.sh script, and lessens the chance of overwriting /etc/kernel.d subdirectories accidently.
 
-The desination of 30-vkpurge was changed from ../pre-install to both ../post-install and ../post-remove subdirectories, to allow more efficient purging of obsolete kernels. To avoid confusion in the ordering, names of 30-repair-links and 30-update-links were changed to 40-repair-links and 40-update-links respectively. "kernel-set-default" was renamed to "krnl-series-set-dflt" to lessen confusion over meaining of "default".
+The desination of 30-vkpurge was changed from ../pre-install to both ../post-install and ../post-remove subdirectories, to allow more efficient purging of obsolete kernels. To avoid confusion in the ordering, names of 30-repair-links and 30-update-links were changed to 40-repair-links and 40-update-links respectively. "kernel-set-default" was renamed to "krnl-series-set-dflt" to lessen confusion over meaning of "default".
 
 The philosophy, recommendations for use, and caveats for these hooks was reorganized in README.md,
 
