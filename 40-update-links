@@ -25,7 +25,7 @@ if [ -s /etc/krnl-series-default ]; then
 		linkvm_versn=$(readlink /boot/vmlinuz-linux | cut -d'-' -f2-)
 		linkinit_versn=$(readlink /boot/initramfs-linux.img | cut -d'-' -f2- | sed s/.img//)
 		if [[ $linkvm_versn = $dflt_versn ]] && [[ $linkinit_versn = $dflt_versn ]]; then
-			VERSN="" # make no change
+			VERSN="unchanged" # make no change
 			old_default=$(readlink /boot/vmlinuz-linux | cut -d'/' -f3)
 			echo "-------------------------
 The boot default xbps kernel series is:  \"$series_def_verbose\"
@@ -48,7 +48,7 @@ else
 No preferred kernel series is set for boot
 The last kernel installed or updated will become boot default"
 fi 
-if [[ $VERSN != "" ]]; then
+if [[ $VERSN != "" ]] && [[ $VERSN != "unchanged" ]]; then
 	VMLIN_PATH=$(ls /boot/vmlinu*-${VERSN} | head -n1) # limit 1, either linux or linuz
 	ln -sf /boot/initramfs-${VERSN}.img /boot/initramfs-linux.img
 	ln -sf $VMLIN_PATH /boot/vmlinuz-linux
@@ -57,6 +57,9 @@ if [[ ! -e "/boot/initramfs-linux.img"  ]] || [[ ! -e "/boot/vmlinuz-linux" ]]; 
 	# existing or new Links are broken
 	echo "Missing expected link targets. Linking default to latest fallback
    in /boot. (Temporary if multiple kernels updating)"
+	VERSN=""
+fi
+if [[ $VERSN = "" ]]; then
 	ls -c /boot/vmlinu* | grep -v '\-linux' > /tmp/vmlinuz
 	while IFS= read -r vmline; do
     		versn_match=$(cut -d'-' -f2- <<< $vmline)
