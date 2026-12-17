@@ -15,8 +15,8 @@ if [[ ! -e "/boot/initramfs-linux.img"  ]] || [[ ! -e "/boot/vmlinuz-linux" ]]; 
 		sed 's/.\{4\}$//' > /tmp/initfs
 	while IFS= read -r initver; do
 		if [[ -e "/boot/vmlinuz-${initver}" ]]; then
-			ln -sf /boot/initramfs-${initver}.img /boot/initramfs-linux.img 
-			ln -sf /boot/vmlinuz-${initver} /boot/vmlinuz-linux
+			ln -svf /boot/initramfs-${initver}.img /boot/initramfs-linux.img 
+			ln -svf /boot/vmlinuz-${initver} /boot/vmlinuz-linux
 			break
 		fi
 	done < /tmp/initfs
