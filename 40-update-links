@@ -60,16 +60,18 @@ if [[ ! -e "/boot/initramfs-linux.img"  ]] || [[ ! -e "/boot/vmlinuz-linux" ]]; 
 	VERSN=""
 fi
 if [[ $VERSN = "" ]]; then
-	ls -c /boot/vmlinu* | grep -v '\-linux' > /tmp/vmlinuz
-	while IFS= read -r vmline; do
-    		versn_match=$(cut -d'-' -f2- <<< $vmline)
-		if [[ -e "/boot/initramfs-${versn_match}.img" ]]; then
-			ln -sf /boot/initramfs-${versn_match}.img /boot/initramfs-linux.img 
-			ln -sf $vmline /boot/vmlinuz-linux
+	# vmlinuz ctime is not updated on reinstalled kernels, but initramfs ctime is!
+	# Use ctime of initramfs to determine most recently installed/reinstalled
+	# ls -c sorts newest first
+	ls -c /boot/initramfs* | grep -v '\-linux' |  cut -d'-' -f2- | sed 's/.\{4\}$//' > /tmp/initfs
+	while IFS= read -r initver; do
+		if [[ -e "/boot/vmlinuz-${initver}" ]]; then
+			ln -sf /boot/initramfs-${initver}.img /boot/initramfs-linux.img 
+			ln -sf /boot/vmlinuz-${initver} /boot/vmlinuz-linux
 			break
 		fi
-	done </tmp/vmlinuz
-	rm -f /tmp/vmlinuz
+	done < /tmp/initfs
+	rm -f /tmp/initfs
 fi
 linkvm=$(readlink /boot/vmlinuz-linux)
 linkinit=$(readlink /boot/initramfs-linux.img)
