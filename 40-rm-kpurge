@@ -1,0 +1,23 @@
+#!/bin/sh
+# /etc/kernel.d/post-remove/40-rm-kpurge
+# Part of Void-Kernel-Hooks by Furryfixer
+# GPL-3.0 license
+# $@ including VERSION ignored
+
+if [ ! -x /usr/local/bin/vkh-purge ] && [ ! -x /usr/bin/vkh-purge ]; then
+	echo "  ERROR, vkh-purge command missing or not executable! 
+     To correct this, reinstall Void Kernel Hooks" 1>&2
+	exit 1
+fi
+if pgrep --quiet vkpurge; then 
+	printf "   Aborting 40-rm-kpurge if running vkpurge\n"
+		exit 0
+fi
+if pgrep --quiet "xbps-install"; then	
+	printf "   Deferring 40-rm-kpurge if running xbps-install\n"
+	exit 0  # Do not duplicate vkpurge itself
+fi
+# Ensure only one instance
+! pgrep --quiet "vkh-purge" &&  vkh-purge rm all
+exit 0
+`

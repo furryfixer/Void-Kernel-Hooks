@@ -1,0 +1,14 @@
+#!/bin/sh
+# /etc/kernel.d/post-install/40-inst-kpurge
+# Part of Void-Kernel-Hooks by Furryfixer
+# GPL-3.0 license
+# $@ including VERSION ignored
+
+if [ ! -x /usr/local/bin/vkh-purge ] && [ ! -x /usr/bin/vkh-purge ]; then
+	echo "  ERROR, vkh-purge command missing or not executable! 
+     To correct this, reinstall Void Kernel Hooks" 1>&2
+	exit 1
+fi
+# Ensure only one instance
+! pgrep --quiet "vkh-purge" &&  vkh-purge rm all
+exit 0
