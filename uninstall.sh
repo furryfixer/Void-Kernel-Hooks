@@ -3,11 +3,6 @@
 # VOID_KERNEL_HOOKS Uninstall script, by William Rueger (furryfixer)
 # You must run with sudo or as root!
 ##########################################################################
-
-if [ "$(id -u)" != "0" ]; then
-   echo "Uninstall script must be run as root" 1>&2
-   exit 1
-fi
 clear
 echo "VOID_KERNEL_HOOKS Uninstall
 
@@ -24,6 +19,16 @@ Do you wish to continue?
 Press [Y/N] and <ENTER>."
 read yn
 [[ $yn != [Yy] ]] && exit 1
+#---
+remove_files () {
+	rmfile=$1
+	[[ -f $rmfile ]] && rm -v $rmfile
+}
+#---
+if [ "$(id -u)" != "0" ]; then
+   echo "Uninstall script must be run as root" 1>&2
+   exit 1
+fi
 grub_state=$(xbps-query -p state grub)
 efi_state=$(xbps-query -p state efibootmgr)
 if [[ $grub_state = "installed" ]] && [[ ! -f /etc/kernel.d/post-install/50-grub ]]; then
@@ -40,24 +45,30 @@ echo "
 Uninstalling Void-Kernel-Hooks...
 "
 # Remove renamed files from previous versions if present
-rm -vf /etc/kernel.d/post-install/30-update-links
-rm -vf /etc/kernel.d/post-remove/30-repair-links
-rm -vf /etc/kernel.d/pre-install/30-vkpurge
-rm -vf /usr/local/bin/kernel-set-default
-rm -vf /usr/bin/kernel-set-default
+remove_files /etc/kernel.d/pre-install/20-rm_grub
+remove_files /etc/kernel.d/pre-remove/20-rm_grub
+remove_files /etc/kernel.d/post-install/30-update-links
+remove_files /etc/kernel.d/post-remove/30-repair-links
+remove_files /etc/kernel.d/pre-install/30-vkpurge
+remove_files /etc/kernel.d/post-install/30-vkpurge
+remove_files /etc/kernel.d/post-remove/30-vkpurge
+remove_files /usr/local/bin/kernel-set-default
+remove_files /usr/bin/kernel-set-default
 #
-rm -vf /etc/kernel.d/post-install/30-vkpurge
-rm -vf /etc/kernel.d/post-install/40-update-links
-rm -vf /etc/kernel.d/post-remove/30-vkpurge
-rm -vf /etc/kernel.d/post-remove/40-repair-links
-rm -vf /etc/kernel.d/pre-install/20-rm_grub
-rm -vf /etc/kernel.d/pre-remove/20-rm_grub
-rm -vf /etc/krnl-series-default
-rm -vf /usr/local/bin/krnl-series-set-dflt
-rm -vf /usr/bin/krnl-series-set-dflt
-rm -vf /etc/knrl-series-default
-rm -vf /boot/vmlinuz-linux
-rm -vf /boot/initramfs-linux.img
+remove_files /etc/kernel.d/post-install/40-inst-kpurge
+remove_files /etc/kernel.d/post-install/49-update-links
+remove_files /etc/kernel.d/post-remove/40-rm-kpurge
+remove_files /etc/kernel.d/post-remove/49-repair-links
+remove_files /etc/krnl-series-default
+remove_files /usr/local/bin/krnl-series-set-dflt
+remove_files /usr/bin/krnl-series-set-dflt
+remove_files /usr/local/bin/vkh-purge
+remove_files /usr/bin/vkh-purge
+remove_files /etc/knrl-series-default
+
+remove_files /boot/vmlinuz-linux
+remove_files /boot/initramfs-linux.img
+chmod 0750 /etc/kernel.d/post-install/50-grub
 echo "
 Files installed by Void-Kernel-Hooks successfully removed.
 
