@@ -10,7 +10,7 @@ Scripts specifically for Void Linux, to be placed in various /etc/kernel.d/ subd
 #### **Reorganized 12-2026! See CHANGELOG-12-2026 
 
 ## Installation
-xbps and bash are required. The scripts included here are designed to be placed in respective subdirectories of "/etc/kernel.d/", as noted by the comment near the top of each script. Use of the install script is strongly recommended over manually copying files. **Do NOT remove any pre-existing files in the /etc/kernel.d subdirectories because other essential kernel hooks not included here will be erased, and the system could become unbootable!**  To install, download all files in the repo, or:
+xbps, bash and procps-ng are required (base-system suffices). A modified version of vkpurge (vkh-purge) is included and is required. The hooks included here are designed to be placed in respective subdirectories of "/etc/kernel.d/", as noted by the comment near the top of each script. Use of the install script is strongly recommended over manually copying files. **Do NOT remove any pre-existing files in the /etc/kernel.d subdirectories because other essential kernel hooks not included here will be erased, and the system could become unbootable!**  To install, download all files in the repo, or:
 
 git clone https://github.com/furryfixer/Void-Kernel-Hooks
 
@@ -45,8 +45,8 @@ After installing Void-Kernel-Hooks, the kernel link name, "vmlinuz-linux", will 
 
 The install script will offer the option to disable automatic triggering of update-grub. The install script will also ask the user to set the initial default kernel series. If not using install.sh, run "krnl-series-set-dflt".
 
-A vkpurge hook is included which will delete obsolete kernels, but preserve the kernel running at the time of the update (usually the most recent previous kernel). This prevents filling up the /boot directory with obsolete kernels.
+Two hooks are included which will delete obsolete kernels automatically when xbps-install, xbps-reconfigure, or xbps-remove operate on a kernel package. Because vkpurge removes the desired default links, a modified version called "vkh-purge" will be installed. While vkpurge will still be available if previously installed, **use of vkh-purge is suggested instead**, and **vkh-purge is required** for the new hooks themselves. As with vkpurge, the currently running kernel and the current version for any installed xbps linux kernel package will be preserved.
 
-When the default is "no series" or no default is found, the hooks will link the boot default to any updating kernel, without regard to which series, meta-package, or version number. This is the previous behavior for these hooks. In that case, preference is still given to the most recent kernel installed or updated, not the highest version number among kernels in /boot. 
+When the default is "no series" or no default is found, the hooks will link the boot default to any updating kernel, without regard to which series, meta-package, or version number. This is the previous behavior for these hooks. In that case, preference is still given to the most recent kernel installed or updated, **not the highest version number** among kernels in /boot. 
 
 Changes made by the installer may be reversed by running "sudo ./uninstall.sh" from the download directory. 
