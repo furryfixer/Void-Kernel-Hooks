@@ -1,5 +1,5 @@
 #!/bin/bash 
-# /etc/kernel.d/post-install/40-update-links
+# /etc/kernel.d/post-install/49-update-links
 # Part of Void-Kernel-Hooks, under GPL-3.0 license
 # Generates links to a default xbps kernel package or series.
 # If no default series is set, or designated default not
@@ -10,6 +10,7 @@
 #
 # VERSN used here is oblivious to $2 VERSION parameter passed to hook
 
+PKGNAME="$1"
 if [ -s /etc/krnl-series-default ]; then 
 	series_def_verbose=$(cat /etc/krnl-series-default)
 	series_default=$(cut -d' ' -f1 <<< "$series_def_verbose") 
@@ -29,7 +30,7 @@ if [ -s /etc/krnl-series-default ]; then
 			old_default=$(readlink /boot/vmlinuz-linux | cut -d'/' -f3)
 			echo "-------------------------
 The boot default xbps kernel series is:  \"$series_def_verbose\"
-Default link \"vmlinuz-linux\" to \"$old_default\" unchanged"
+Links unchanged after $PKGNAME install/configuration."
 		else 
 			VERSN=$dflt_versn
 			echo "-------------------------
@@ -39,23 +40,27 @@ The \"vmlinuz-linux\" default will link to the current kernel for
 	else
 		rm -f /etc/krnl-series-default
 		echo "-------------------------
-Default \"${series_def_verbose}\" is invalid or not currently installed
+Default \"${series_def_verbose}\" is invalid or not currently installed.
 Default kernel series reset to none.
 The last kernel installed or updated will become boot default."
 	fi
 else
 	echo "-------------------------	
-No preferred kernel series is set for boot
+No preferred kernel series is set for boot.
 The last kernel installed or updated will become boot default"
 fi 
 if [[ $VERSN != "" ]] && [[ $VERSN != "unchanged" ]]; then
-	VMLIN_PATH=$(ls /boot/vmlinu*-${VERSN} | head -n1) # limit 1, either linux or linuz
-	ln -sf /boot/initramfs-${VERSN}.img /boot/initramfs-linux.img
-	ln -sf $VMLIN_PATH /boot/vmlinuz-linux
+	VMLIN_PATH=$(ls /boot/vmlinu[xz]-${VERSN} 2>/dev/null | head -n1) # limit 1, either linux or linuz
+	if [[ -e "/boot/initramfs-${VERSN}.img" ]] && [[ -e $VMLIN_PATH ]] ; then
+		ln -sf /boot/initramfs-${VERSN}.img /boot/initramfs-linux.img
+		ln -sf $VMLIN_PATH /boot/vmlinuz-linux
+	else
+		echo "Preferred Default target/s missing or still updating. Keeping current links."
+	fi
 fi
 if [[ ! -e "/boot/initramfs-linux.img"  ]] || [[ ! -e "/boot/vmlinuz-linux" ]]; then
 	# existing or new Links are broken
-	echo "Missing expected link targets. Linking default to latest fallback
+	echo "Links are broken. Re-Linking default to latest fallback
    in /boot. (Temporary if multiple kernels updating)"
 	VERSN=""
 fi
@@ -63,11 +68,12 @@ if [[ $VERSN = "" ]]; then
 	# vmlinuz ctime is not updated on reinstalled kernels, but initramfs ctime is!
 	# Use ctime of initramfs to determine most recently installed/reinstalled
 	# ls -c sorts newest first
-	ls -c /boot/initramfs* | grep -v '\-linux' |  cut -d'-' -f2- | sed 's/.\{4\}$//' > /tmp/initfs
+	ls -c /boot/initramfs* 2>/dev/null | grep -v '\-linux' |  cut -d'-' -f2- | sed 's/.\{4\}$//' > /tmp/initfs
 	while IFS= read -r initver; do
-		if [[ -e "/boot/vmlinuz-${initver}" ]]; then
+		VM_FROM_INIT=$(ls /boot/vmlinu[xz]-${initver} 2>/dev/null | head -n1)
+		if [[ -e $VM_FROM_INIT ]]; then
 			ln -sf /boot/initramfs-${initver}.img /boot/initramfs-linux.img 
-			ln -sf /boot/vmlinuz-${initver} /boot/vmlinuz-linux
+			ln -sf $VM_FROM_INIT /boot/vmlinuz-linux
 			break
 		fi
 	done < /tmp/initfs
@@ -75,8 +81,20 @@ if [[ $VERSN = "" ]]; then
 fi
 linkvm=$(readlink /boot/vmlinuz-linux)
 linkinit=$(readlink /boot/initramfs-linux.img)
-echo "To change default setting, run:  \"krnl-series-set-dflt\"
-/boot/initramfs-linux.img -> $linkinit
+# All done. One more check for valid links.
+if [[ ! -e "/boot/initramfs-linux.img"  ]] || [[ ! -e "/boot/vmlinuz-linux" ]]; then
+	echo "------------------------
+Default links broken, file corruption in /boot?
+SYSTEM MAY NOT BE BOOTABLE!
+Check /boot or reinstall kernel BEFORE REBOOT!" 1>&2
+	echo "Broken Links are:
 /boot/vmlinuz-linux -> $linkvm
+/boot/initramfs-linux.img -> $linkinit
+-------------------------"
+	exit 1
+fi 
+echo "/boot/vmlinuz-linux -> $linkvm
+/boot/initramfs-linux.img -> $linkinit
+To change default setting, run:  \"krnl-series-set-dflt\"
 -------------------------"
 exit $?
