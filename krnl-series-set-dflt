@@ -31,7 +31,8 @@ if ! ls -A /boot >/dev/null 2>&1 ; then
 Exiting..."
 	exit 1
 fi
-echo "
+echo "------------------------------
+
 Default names will be the links  \"vmlinuz-linux\" and
 \"initramfs-linux.img\" corresponding to Arch conventions.
 Using this script without Void-Kernel-Hooks will still
@@ -45,12 +46,27 @@ would be unbootable.
  
 It is assumed that the /boot directory is mounted, and the kernels
 to be booted are stored there.
-------------------------------
-Do you wish to continue?
 
-Press [y/n] and <ENTER>."
+Press <Enter> to continue."
 read yn
-[[ $yn != [Yy] ]] && exit 1
+current=$(cat /etc/krnl-series-default 2>/dev/null)
+[[ -z $current ]] && current="no series"
+echo "------------------------------
+
+The current default is:
+
+--  $current  --
+
+Would you like to change it?
+Press [y/n] and <Enter>"
+read yn
+if [[ $yn = [Nn] ]]; then
+	echo "Default unchanged
+
+Exiting...
+"
+	exit 0
+fi
 rm -f /tmp/kern-series
 if xbps-query -l | grep -q 'kernel meta' ; then # Test for null to prevent error next line
 	xbps-query -l | grep 'kernel meta' | awk '{ print $2 }' | xargs xbps-uhelper getpkgname > /tmp/kern-series
@@ -135,4 +151,3 @@ fi
 echo "
 Exiting..."
 exit 0
-
