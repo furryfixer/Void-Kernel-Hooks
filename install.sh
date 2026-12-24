@@ -25,10 +25,16 @@ Press [y/n] and <ENTER>."
 read yn
 [[ $yn != [Yy] ]] && exit 1
 #----
+remove_files () {
+	rmfile=$1
+	[[ -f $rmfile ]] && rm -v $rmfile
+}
+
 hook_install () { # $1 is filename, #2 is target "/dir/" with trailing slash 
 	cp -v $1 $2
 	chmod 0755 ${2}${1}
 }
+
 #----
 # user must be root
 if [ "$(id -u)" != "0" ]; then
@@ -52,57 +58,42 @@ echo "-------------------------------------------------------
 
 Prevent \"grub-mkconfig\" or \"update-grub\" auto execution?
 
-See README.md or Github repo Readme for details. Since the 
-default link name never changes, running of update-grub after
-kernel updates can be disabled. Even when disabled, you retain
-the ability to run \"sudo update-grub\" at any time. This
-option is recommended for speed, to preserve custom edits to
-/boot/grub/grub.cfg, or if the /boot/grub/grub.cfg on this
-filesystem is NOT the default one used by grub. This option
-is NOT recommended if multiple xbps kernel series packages
-will co-exist on this same /boot filesystem. If approved,
-pre-existing hooks \"50-efibootmgr\" and \"50-grub\" will
-be removed.
+See README.md or Github repo Readme for details. Automatic
+running of update-grub/grub-mkconfig after kernel updates can
+be disabled. Even when disabled, you retain the ability to run
+\"sudo update-grub\" at any time. This option is recommended
+for speed, to preserve custom edits to /boot/grub/grub.cfg,
+or if the /boot/grub/grub.cfg on this filesystem is NOT the
+default one used by grub. This option is NOT recommended if
+multiple xbps kernel series packages will co-exist on this
+same /boot filesystem. If approved, the pre-existing
+\"50-grub\" hook will not execute. \"50-efibootmgr\" will
+not be altered, and will run if elsewhere set to do so.
 
 Given this information, Disable automatic update-grub?
 Press [y/n] and <ENTER>."
 read yn				
 if [[ $yn = [Yy] ]]; then
-	rm_grub_hook=1
+	disable_grub_hook=true
 	echo "
 update-grub will NOT run automatically with kernel updates
 
 Press <Enter> to continue..."
 	read a
 else
-	rm_grub_hook=0
+	disable_grub_hook=false
 	echo "
 update-grub will continue to run with kernel updates.
-If hooks previously removed, grub/efibootmgr will be reinstalled.
 
 Press <Enter> to continue..."
 	read a
-	grub_state=$(xbps-query -p state grub)
-	efi_state=$(xbps-query -p state efibootmgr)
-	if [[ $grub_state = "installed" ]] && [[ ! -f /etc/kernel.d/post-install/50-grub ]]; then
-		echo "
-Reinstalling grub to restore grub hooks"
-		xbps-install -yf grub
-	fi
-	if [[ $efi_state = "installed" ]] && [[ ! -f /etc/kernel.d/post-install/50-efibootmgr ]]; then
-		echo "
-Reinstalling efibootmgr to restore efibootmgr hooks"
-		xbps-install -yf efibootmgr
-	fi
 fi
-echo "30-vkpurge
-40-update-links
-40-repair-links
-20-rm_grub
-krnl-series-set-dflt" > /tmp/vkh-src
-if [[ $rm_grub_hook -eq 0 ]]; then
-	sed -i '/20-rm-grub/d' /tmp/vkh-src
-fi
+echo "40-inst-kpurge
+40-rm-kpurge
+49-update-links
+49-repair-links
+krnl-series-set-dflt
+vkh-purge" > /tmp/vkh-src
 while IFS= read -r fname; do
 	if [[ ! -f "$fname" ]]; then
 		echo "install.sh must be run from within directory containing the git clone
@@ -116,21 +107,42 @@ Exiting...
 done < "/tmp/vkh-src"
 rm -f /tmp/vkh-src
 # Remove renamed files from previous versions if present
-rm -vf /etc/kernel.d/post-install/30-update-links
-rm -vf /etc/kernel.d/post-remove/30-repair-links
-rm -vf /etc/kernel.d/pre-install/30-vkpurge
+remove_files /etc/kernel.d/pre-install/20-rm_grub
+remove_files /etc/kernel.d/pre-remove/20-rm_grub
+remove_files /etc/kernel.d/post-install/30-update-links
+remove_files /etc/kernel.d/post-remove/30-repair-links
+remove_files /etc/kernel.d/pre-install/30-vkpurge
+remove_files /etc/kernel.d/post-install/30-vkpurge
+remove_files /etc/kernel.d/post-remove/30-vkpurge
+
+# Reinstall grub and efibootmgr if missing
+grub_state=$(xbps-query -p state grub)
+efi_state=$(xbps-query -p state efibootmgr)
+if [[ $grub_state = "installed" ]] && [[ ! -f /etc/kernel.d/post-install/50-grub ]]; then
+	echo "
+Reinstalling grub to restore grub hooks"
+	xbps-install -yf grub
+fi
+if [[ $efi_state = "installed" ]] && [[ ! -f /etc/kernel.d/post-install/50-efibootmgr ]]; then
+	echo "
+Reinstalling efibootmgr to restore efibootmgr hooks"
+	xbps-install -yf efibootmgr
+fi
 echo "
 
 Installing Void kernel hooks...
 "
-hook_install 30-vkpurge  /etc/kernel.d/post-install/
-hook_install 30-vkpurge  /etc/kernel.d/post-remove/
-hook_install 40-update-links  /etc/kernel.d/post-install/
-hook_install 40-repair-links /etc/kernel.d/post-remove/
-if [[ $rm_grub_hook -eq 1 ]]; then
-	hook_install 20-rm_grub  /etc/kernel.d/pre-install/
-	hook_install 20-rm_grub  /etc/kernel.d/pre-remove/
-fi
+hook_install 40-inst-kpurge  /etc/kernel.d/post-install/
+hook_install 40-rm-kpurge  /etc/kernel.d/post-remove/
+hook_install 49-update-links  /etc/kernel.d/post-install/
+hook_install 49-repair-links /etc/kernel.d/post-remove/
+if [[ $disable_grub_hook = true ]]; then
+	chmod -x /etc/kernel.d/post-install/50-grub 2>/dev/null
+	chmod -x /etc/kernel.d/post-remove/50-grub 2>/dev/null
+else
+	chmod 0750 /etc/kernel.d/post-install/50-grub 2>/dev/null
+	chmod 0750 /etc/kernel.d/post-remove/50-grub 2>/dev/null
+fi	
 ## Check PATH
 if grep -q "/usr/local/bin" <<< $PATH; then
 	prefix="/usr/local/bin"
@@ -138,9 +150,11 @@ if grep -q "/usr/local/bin" <<< $PATH; then
 else
 	prefix="/usr/bin"
 fi
-rm -vf ${prefix}/kernel-set-default # previous name
+remove_files ${prefix}/kernel-set-default # previous name
 cp -v krnl-series-set-dflt ${prefix}/krnl-series-set-dflt
 chmod 0755 ${prefix}/krnl-series-set-dflt
+cp -v vkh-purge ${prefix}/vkh-purge
+chmod 0755 ${prefix}/vkh-purge
 echo "
 ------------------------------------------------------
 If no errors, hooks were successfully installed, but a
@@ -201,8 +215,9 @@ The default series will be
 
 \"$kdef_verbose\"
 
-Is this correct? Press (y/n) <Enter>"
+Is this correct? Press [y/n] <Enter>"
 read yn
+echo "---------------------------------"
 if [[ $yn = [Yy] ]]; then
 	if grep -q 'no series' <<< $kdef_verbose ; then # no default
 		rm -f /etc/krnl-series-default
@@ -229,7 +244,7 @@ Install will finish without default set, but you will need to run
 			kdefault=""
 		else 
 			clear
-			echo "The following default links will be created:
+			echo "Setting default links:
 "
 			ln -svf /boot/$INITRAMFS /boot/initramfs-linux.img
 			ln -svf /boot/$VMLINUZ /boot/vmlinuz-linux
@@ -285,7 +300,7 @@ create it (not necessary if grub uses a config file on another
 partition)."
 else # grub.cfg exists
 	run_grub_update=true
-	if [[ $rm_grub_hook -eq 1 ]]; then
+	if [[ $disable_grub_hook = true ]]; then
 		stanza_found=false 
 		if  grep -Fq "initramfs-linux.img" /boot/grub/grub.cfg ; then
 			ROOT_DEV=$(findmnt -no SOURCE /)
