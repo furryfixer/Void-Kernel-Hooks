@@ -1,0 +1,118 @@
+#!/bin/sh
+# vkh-purge
+# Part of Void-Kernel-Hooks by Furryfixer
+# Modified from vkpurge, by Juan RP
+# This component inherits license of vkpurge
+# Adapted for invariant default boot link, vmlinuz-linux,
+# with more efficient use of grub-mkconfig and improved
+# grep matching of installed kernels.
+
+: "${progname:="${0##*/}"}"
+
+usage() {
+	cat <<_EOF
+Usage: $progname list [version ...]
+       $progname rm all
+       $progname rm <version ...>
+_EOF
+	exit 1
+}
+
+list_kernels() {
+	running="$(uname -r)"
+	installed=$(xbps-query -o "/boot/vmlinu[xz]-*" | cut -d' ' -f2)
+	for arg; do
+		case "$arg" in
+			all) pattern="*" ;;
+			*) pattern=$arg ;;
+		esac
+		for k in /boot/vmlinu[xz]-*; do
+			kver=${k#*-}
+			case "$kver" in
+				"$running") continue ;;
+				     linux) continue ;; # Ignore and preserve link			
+				*) if echo "$installed" | grep -Fqx "$k"; then
+					continue  # matches an installed package kernel
+				   fi ;;
+			esac
+			printf "%s\n" "$kver"
+		done
+	done | sort -uV
+}
+
+run_hooks() {
+	dir="$1"
+	kver="$2"
+
+	for d in /etc/kernel.d/"${dir}"/*; do
+		[ -x "$d" ] || continue
+		hookname=$(basename $d)
+		[ "$hookname" = "49-repair-links" ] && continue # Only once, at end, or by process calling kpurge hook 
+		[ "$hookname" = "40-rm-kpurge" ] && continue  # Do not loop from kpurge hook
+		[ "$hookname" = "50-grub" ] && continue    # Only once, at end, or by process calling kpurge hook
+		printf "Executing %s kernel hook: %s...\n" "$dir" "${d##*/}"
+		# Hooks assume they run from the root
+		(cd / && ROOTDIR=. "$d" kernel "$kver")
+	done
+}
+
+remove_kernel() {
+	rmkver="$1"
+
+	# Execute pre-remove kernel hooks.
+	run_hooks pre-remove "$rmkver"
+
+	for f in \
+		/boot/config-"${rmkver}" \
+		/boot/System.map-"${rmkver}" \
+		/boot/vmlinu[xz]-"${rmkver}" \
+		/usr/lib/modules/"${rmkver}"; do
+		[ -e "$f" ] || continue
+		printf "Removing %s...\n" "$f"
+		rm -rf "$f"
+	done
+
+	# Execute post-remove kernel hooks.
+	run_hooks post-remove "$rmkver"
+
+	for f in \
+		/usr/src/kernel-headers-"${rmkver}" \
+		/usr/lib/debug/boot/vmlinu[xz]-"${rmkver}" \
+		/usr/lib/debug/usr/lib/modules/"${rmkver}" \
+		/boot/dtbs/dtbs-"${rmkver}"; do
+		[ -e "$f" ] || continue
+		printf "Removing %s...\n" "$f"
+		rm -rf "$f"
+	done
+}
+#----
+
+case "$1" in
+	list) list_kernels "${2:-all}" ;;
+
+	rm)	[ -z "$2" ] && usage
+		if [ "$(id -u)" -ne 0 ]; then
+			printf "You have to run this script as root!\n" >&2
+			exit 1
+		fi
+		shift
+		pcount=0
+		for kver in $(list_kernels "$@"); do
+			printf "Removing kernel %s...\n" "$kver"
+			remove_kernel "$kver"
+			pcount=$((pcount + 1))
+		done
+		if [ "$pcount" -gt 0 ] && ! pgrep --quiet -- "-kpurge" ; then # not called from kernel hook
+			if [ -x "/etc/kernel.d/post-remove/49-repair-links" ]; then
+				printf "Executing post-remove kernel hook: 49-repair-links...\n"
+				(cd / && ROOTDIR=. /etc/kernel.d/post-remove/49-repair-links)
+			fi
+			if [ -x "/etc/kernel.d/post-remove/50-grub" ]; then
+				printf "Executing post-remove kernel hook: 50-grub...\n"
+				(cd / && ROOTDIR=. /etc/kernel.d/post-remove/50-grub)
+			fi
+		fi
+		;;
+	*) usage ;;
+esac
+exit 0
