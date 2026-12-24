@@ -1,0 +1,51 @@
+#!/bin/bash
+# /etc/kernel.d/post-remove/49-repair-links
+# Part of Void-Kernel-Hooks, under GPL-3.0 license
+# Hook to reset broken links set previously by 49-update-links
+# If broken, links to most recently updated kernel.
+# $@ including VERSION ignored
+
+echo "--------------------------"
+if [[ -e "/boot/initramfs-linux.img"  ]] && [[ -e "/boot/vmlinuz-linux" ]]; then
+	linkvm=$(readlink /boot/vmlinuz-linux)
+	linkinit=$(readlink /boot/initramfs-linux.img)
+	echo "Links unchanged after kernel removal.
+/boot/vmlinuz-linux -> $linkvm
+/boot/initramfs-linux.img -> $linkinit
+To change default setting, run:  \"krnl-series-set-dflt\"."
+
+else	# existing links are broken
+	if pgrep --quiet "vkpurge"; then
+		echo "vkpurge removes links. Resetting them."
+	else
+		echo "Link fallback after kernel removal."
+	fi
+	# vmlinuz ctime is not updated on reinstalled kernels, but initramfs ctime is!
+	# Use ctime of initramfs to determine most recently installed/reinstalled
+	# ls -c sorts newest first
+	ls -c /boot/initramfs* 2>/dev/null | grep -v '\-linux' |  cut -d'-' -f2- | sed 's/.\{4\}$//' > /tmp/initfs
+	while IFS= read -r initver; do
+		VM_FROM_INIT=$(ls /boot/vmlinu[xz]-${initver} 2>/dev/null | head -n1)
+		if [[ -e $VM_FROM_INIT ]]; then
+			ln -svf /boot/initramfs-${initver}.img /boot/initramfs-linux.img 
+			ln -svf $VM_FROM_INIT /boot/vmlinuz-linux
+			break
+		fi
+	done < /tmp/initfs
+	rm -f /tmp/initfs
+	if [[ ! -e "/boot/initramfs-linux.img"  ]] || [[ ! -e "/boot/vmlinuz-linux" ]]; then
+		if pgrep --quiet "xbps-install"; then
+			echo "No fallback available and NO BOOTABLE KERNEL.
+--  Reinstall of kernel in progress?
+Do NOT reboot without a Kernel!"
+		else # xbps-install not running. This is NOT a reinstall
+			echo "NO BOOTABLE KERNELS REMAIN!
+DO NOT REBOOT WITHOUT INSTALLING A KERNEL!" 1>&2
+		fi
+	else # Fallback links are good
+		echo "May be temporary with reinstalls
+Run \"krnl-series-set-dflt\" if links do not reset as desired."
+	fi
+fi
+echo "--------------------------"
+exit $?
