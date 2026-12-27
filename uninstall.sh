@@ -1,22 +1,22 @@
 #!/bin/bash
-##########################################################################
+####################################################################
 # VOID_KERNEL_HOOKS Uninstall script, by William Rueger (furryfixer)
 # You must run with sudo or as root!
-##########################################################################
+####################################################################
 clear
 echo "VOID_KERNEL_HOOKS Uninstall
 
-This script will remove extra /etc/kernel.d/ hooks installed by
-Void-Kernel-Hooks. If grub or efibootmgr hooks are missing, their
-respective packages will be reinstalled. All other associated files
-will be removed, including the two links in /boot. This could leave
-the system unbootable, so if /boot/grub/grub.cfg exists, on exiting,
-the script will invoke update-grub. The grub.cfg file overwritten
-will be backed up to /boot/grub/grub-cfg-bk.
+This script will remove extra /etc/kernel.d/ hooks installed
+by Void-Kernel-Hooks. If the update-grub (50-grub) hooks were
+disabled, they will be re-enabled. All other associated files
+will be removed, including the two links in /boot. This could
+leave the system unbootable, so if /boot/grub/grub.cfg exists,
+on exiting, the script will invoke update-grub. The grub.cfg
+file overwritten will be backed up to /boot/grub/grub-cfg-bk.
 
 Do you wish to continue?
 
-Press [Y/N] and <ENTER>."
+Press [y/n] and <ENTER>."
 read yn
 [[ $yn != [Yy] ]] && exit 1
 #---
@@ -31,16 +31,20 @@ if [ "$(id -u)" != "0" ]; then
 fi
 grub_state=$(xbps-query -p state grub)
 efi_state=$(xbps-query -p state efibootmgr)
-if [[ $grub_state = "installed" ]] && [[ ! -f /etc/kernel.d/post-install/50-grub ]]; then
-	echo "
+if [[ $grub_state = "installed" ]]; then
+	if [[ ! -f /etc/kernel.d/post-install/50-grub ]]; then
+		echo "
 Reinstalling grub to restore grub hooks"
-	xbps-install -yf grub
+		xbps-install -yf grub
+	fi
+	chmod 0750 /etc/kernel.d/post-install/50-grub
+	chmod 0750 /etc/kernel.d/post-remove/50-grub
 fi
 if [[ $efi_state = "installed" ]] && [[ ! -f /etc/kernel.d/post-install/50-efibootmgr ]]; then
-	echo "
+		echo "
 Reinstalling efibootmgr to restore efibootmgr hooks"
-	xbps-install -yf efibootmgr
-fi
+		xbps-install -yf efibootmgr
+fi	
 echo "
 Uninstalling Void-Kernel-Hooks...
 "
@@ -52,6 +56,7 @@ remove_files /etc/kernel.d/post-remove/30-repair-links
 remove_files /etc/kernel.d/pre-install/30-vkpurge
 remove_files /etc/kernel.d/post-install/30-vkpurge
 remove_files /etc/kernel.d/post-remove/30-vkpurge
+remove_files /etc/krnl-series-default
 remove_files /usr/local/bin/kernel-set-default
 remove_files /usr/bin/kernel-set-default
 #
@@ -59,16 +64,14 @@ remove_files /etc/kernel.d/post-install/40-inst-kpurge
 remove_files /etc/kernel.d/post-install/49-update-links
 remove_files /etc/kernel.d/post-remove/40-rm-kpurge
 remove_files /etc/kernel.d/post-remove/49-repair-links
-remove_files /etc/krnl-series-default
+remove_files /etc/vkh.conf
 remove_files /usr/local/bin/krnl-series-set-dflt
 remove_files /usr/bin/krnl-series-set-dflt
 remove_files /usr/local/bin/vkh-purge
 remove_files /usr/bin/vkh-purge
-remove_files /etc/knrl-series-default
-
 remove_files /boot/vmlinuz-linux
 remove_files /boot/initramfs-linux.img
-chmod 0750 /etc/kernel.d/post-install/50-grub
+
 echo "
 Files installed by Void-Kernel-Hooks successfully removed.
 
