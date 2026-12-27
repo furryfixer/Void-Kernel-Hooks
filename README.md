@@ -27,7 +27,7 @@ Invoking update-grub or grub-mkconfig should generate a grub.cfg with the invari
 > initrd  >    /boot/initramfs-linux.img
 
 ## Discussion:
-After installing Void-Kernel-Hooks, the kernel link name, "vmlinuz-linux", will never change, but the target it links to in /boot will update instead. The default is assigned to the **most recently updated or installed kernel, regardless of version number**.
+After installing Void-Kernel-Hooks, the kernel link name, "vmlinuz-linux", will never change, but the target it links to in /boot will update instead. The invariant name makes the triggering of grub-mkconfig/update-grub optional with updates (see below). Default is assigned to the **most recently updated or installed kernel, regardless of version number**.
 
 #### Confine default to one series with "krnl-series-set-dflt" ####
 
@@ -37,9 +37,9 @@ After installing Void-Kernel-Hooks, the kernel link name, "vmlinuz-linux", will 
 >This is optional, and not recommended if kernels for different series will co-exist on the same /boot partition.
 >There are three reasons to consider it:
 >
->(1) Speed! Particularly if os-prober will need to examine many disks/partitions.  
->(2) A custom grub.cfg file has significant edits that we want to preserve  
->(3) Grub boots using grub.cfg from a different partition/filesystem, NOT from he current /boot/grub. If that directory exists but is not used, a useless grub.cfg creation/update occurs every time a kernel updates.  
+- (1) Speed! Particularly if os-prober will need to examine many disks/partitions.  
+- (2) A custom grub.cfg file has significant edits that we want to preserve.  
+- (3) Grub boots using grub.cfg from a different partition/filesystem. If the current /boot/grub/grub.cfg exists but is not used, it is uselessly created/updated every time a kernel updates.  
 >
 >Disabling update-grub works best after first running it with GRUB_DISABLE_SUBMENU=y set in /etc/default/grub or by removing most advanced submenus from grub.cfg, leaving \"vmlinuz-linux\" and \"initramfs-linux.img\" as the only stanza for the default partition. This is because submenu entries will not update if kernels are updated or removed, and the advanced submenu will become outdated/inaccurate (but the default vmlinuz-linux link will always still be correct). If there are multiple kernel series, allowing update-grub is recommended to avoid manually editing a grub.cfg that is out-of-date for all but the default series. In either case, you still have the ability to run \"sudo update-grub\" at any time to update the boot menu. 
 
