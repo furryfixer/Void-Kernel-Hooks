@@ -49,7 +49,21 @@ to be booted are stored there.
 
 Press <Enter> to continue."
 read yn
-current=$(cat /etc/krnl-series-default 2>/dev/null)
+
+if ! source /etc/vkh.conf 2>/dev/null; then
+	echo "-----------------------------
+No vkh.conf file yet exists.
+One will be created, with a GRUB_ON setting of \"true\".
+To disable or read about update-grub kernel hooks,
+install/reinstall Void-Kernel-Hooks with \"install.sh\"
+from the git download directory."
+	echo "# /etc/vkh.conf, part of Void-Kernel-Hooks
+# This file automatically generated. DO NOT EDIT.
+#
+GRUB_ON=true
+DEFAULT_SERIES=\"no series\"" > /etc/vkh.conf
+fi
+current="${DEFAULT_SERIES}"
 [[ -z $current ]] && current="no series"
 echo "------------------------------
 
@@ -70,7 +84,7 @@ fi
 rm -f /tmp/kern-series
 if xbps-query -l | grep -q 'kernel meta' ; then # Test for null to prevent error next line
 	xbps-query -l | grep 'kernel meta' | awk '{ print $2 }' | xargs xbps-uhelper getpkgname > /tmp/kern-series
-	sed -i 's/$/ meta package/' /tmp/kern-series
+	sed -i 's/$/ meta-package/' /tmp/kern-series
 fi
 if xbps-query -l | grep 'linux' | grep 'series)' | grep -vq 'headers' ; then # Test for null output
 	xbps-query -l | grep 'linux' | grep 'series)' | grep -v 'headers' | awk '{ print $2 }' | xargs xbps-uhelper getpkgname >> /tmp/kern-series
@@ -100,13 +114,13 @@ The default series will be
 Is this correct? Press (y/n) <Enter>"
 read yn
 if [[ $yn = [Yy] ]]; then
-	if grep -q 'no series' <<< $kdef_verbose ; then # no default
-		rm -f /etc/krnl-series-default
+	def_series=$(echo $kdef_verbose | cut -d' ' -f1-2)
+	sed -i "s/${current}/${def_series}/" /etc/vkh.conf
+	if [[ $def_series = "no series" ]]; then # no default
 		kdefault=""
 	else
-		echo $kdef_verbose > /etc/krnl-series-default
-		kdefault=$(cut -d' ' -f1 <<< $kdef_verbose)	
-		if grep -q 'meta package' <<< $kdef_verbose ; then
+		kdefault=$(cut -d' ' -f1 <<< $def_series)	
+		if grep -q -- 'meta-package' <<< $def_series ; then
 			pkgname=$(xbps-query -x $kdefault | head -n1 | cut -d'>' -f1)
 		else
 			pkgname=$kdefault	
@@ -137,16 +151,18 @@ Aborting..."
 fi
 if [[ $kdefault = "" ]]; then
 	echo "Linking default to latest kernel in /boot" 
-	ls -c /boot/vmlinu* | grep -v '\-linux' > /tmp/vmlinuz
-	while IFS= read -r vmline ; do
-    		versn_match=$(cut -d'-' -f2- <<< $vmline)
-		if [[ -e "/boot/initramfs-${versn_match}.img" ]]; then
-			ln -svf /boot/initramfs-${versn_match}.img /boot/initramfs-linux.img 
-			ln -svf $vmline /boot/vmlinuz-linux
+	# vmlinuz ctime is not updated on reinstalled kernels, but initramfs ctime is!
+	# Use ctime of initramfs to determine most recently installed/reinstalled
+	ls -c /boot/initramfs* 2>/dev/null | grep -v '\-linux' |  cut -d'-' -f2- | sed 's/.\{4\}$//' > /tmp/initfs
+	while IFS= read -r initver; do
+		VM_FROM_INIT=$(ls /boot/vmlinu[xz]-${initver} 2>/dev/null | head -n1)
+		if [[ -e $VM_FROM_INIT ]]; then
+			ln -svf /boot/initramfs-${initver}.img /boot/initramfs-linux.img 
+			ln -svf $VM_FROM_INIT /boot/vmlinuz-linux
 			break
 		fi
-	done < /tmp/vmlinuz
-	rm -f /tmp/vmlinuz
+	done < /tmp/initfs
+	rm -f /tmp/initfs
 fi
 echo "
 Exiting..."
