@@ -4,9 +4,22 @@
 # GPL-3.0 license
 # $@ including VERSION ignored
 
+# Source vkh.conf for $DEFAULT_SERIES and $GRUB_ON
+if ! . /etc/vkh.conf 2>/dev/null; then
+	echo "   ERROR, missing vkh.conf file! Aborting.
+   Reinstall Void-Kernel-Hooks (install.sh)" 1>&2
+	exit 1
+fi
+if $GRUB_ON ; then
+	chmod 0750 /etc/kernel.d/post-install/50-grub 2>/dev/null
+	chmod 0750 /etc/kernel.d/post-remove/50-grub 2>/dev/null
+else # GRUB_ON is false
+	chmod -x /etc/kernel.d/post-install/50-grub 2>/dev/null
+	chmod -x /etc/kernel.d/post-remove/50-grub 2>/dev/null
+fi
 if [ ! -x /usr/local/bin/vkh-purge ] && [ ! -x /usr/bin/vkh-purge ]; then
-	echo "  ERROR, vkh-purge command missing or not executable! 
-     To correct this, reinstall Void Kernel Hooks" 1>&2
+	echo "   ERROR, vkh-purge command missing or not executable! 
+   Reinstall Void Kernel Hooks (install.sh)" 1>&2
 	exit 1
 fi
 if pgrep --quiet vkpurge; then 
