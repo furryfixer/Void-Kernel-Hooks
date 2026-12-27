@@ -11,10 +11,20 @@
 # VERSN used here is oblivious to $2 VERSION parameter passed to hook
 
 PKGNAME="$1"
-if [ -s /etc/krnl-series-default ]; then 
-	series_def_verbose=$(cat /etc/krnl-series-default)
+VERSN=""
+if ! source /etc/vkh.conf 2>/dev/null; then
+	echo "   ERROR, missing vkh.conf file! Aborting.
+   Reinstall Void-Kernel-Hooks (install.sh)" 1>&2
+	exit 1
+fi
+if [ "$DEFAULT_SERIES" = "no series" ]; then
+	echo "-------------------------	
+No preferred kernel series is set for boot.
+The last kernel installed or updated will become boot default"
+else
+	series_def_verbose=$DEFAULT_SERIES
 	series_default=$(cut -d' ' -f1 <<< "$series_def_verbose") 
-	if grep -q 'meta package' <<< "$series_def_verbose" ; then
+	if grep -q -- 'meta-package' <<< "$series_def_verbose" ; then
 		pkgdefault=$(xbps-query -x $series_default | head -n1 | cut -d'>' -f1)
 	else
 		pkgdefault=$series_default
@@ -38,16 +48,12 @@ The \"vmlinuz-linux\" default will link to the current kernel for
 --  $series_def_verbose   --"
 		fi
 	else
-		rm -f /etc/krnl-series-default
+		sed -i "s/${DEFAULT_SERIES}/no series/" /etc/vkh.conf
 		echo "-------------------------
 Default \"${series_def_verbose}\" is invalid or not currently installed.
 Default kernel series reset to none.
 The last kernel installed or updated will become boot default."
 	fi
-else
-	echo "-------------------------	
-No preferred kernel series is set for boot.
-The last kernel installed or updated will become boot default"
 fi 
 if [[ $VERSN != "" ]] && [[ $VERSN != "unchanged" ]]; then
 	VMLIN_PATH=$(ls /boot/vmlinu[xz]-${VERSN} 2>/dev/null | head -n1) # limit 1, either linux or linuz
@@ -95,6 +101,6 @@ Check /boot or reinstall kernel BEFORE REBOOT!" 1>&2
 fi 
 echo "/boot/vmlinuz-linux -> $linkvm
 /boot/initramfs-linux.img -> $linkinit
-To change default setting, run:  \"krnl-series-set-dflt\"
+To change default setting, run: \"krnl-series-set-dflt\"
 -------------------------"
 exit $?
