@@ -1,3 +1,5 @@
+**REINSTALL IS REQUIRED AFTER 12/26/2026 Updates!**
+
 Major changes were made to the Void-Kernel_Hooks (VKH) Repo in 12/2026.
 
 The philosophy, recommendations for use, and caveats for these hooks was reorganized in README.md.
