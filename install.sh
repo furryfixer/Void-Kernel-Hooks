@@ -32,7 +32,7 @@ remove_files () {
 
 hook_install () { # $1 is filename, #2 is target "/dir/" with trailing slash 
 	cp -v $1 $2
-	chmod 0755 ${2}${1}
+	chmod 0750 ${2}${1}
 }
 
 #----
@@ -74,14 +74,14 @@ Given this information, Disable automatic update-grub?
 Press [y/n] and <ENTER>."
 read yn				
 if [[ $yn = [Yy] ]]; then
-	disable_grub_hook=true
+	grub_on=false
 	echo "
 update-grub will NOT run automatically with kernel updates
 
 Press <Enter> to continue..."
 	read a
 else
-	disable_grub_hook=false
+	grub_on=true
 	echo "
 update-grub will continue to run with kernel updates.
 
@@ -114,6 +114,7 @@ remove_files /etc/kernel.d/post-remove/30-repair-links
 remove_files /etc/kernel.d/pre-install/30-vkpurge
 remove_files /etc/kernel.d/post-install/30-vkpurge
 remove_files /etc/kernel.d/post-remove/30-vkpurge
+remove_files /etc/krnl-series-default
 
 # Reinstall grub and efibootmgr if missing
 grub_state=$(xbps-query -p state grub)
@@ -136,12 +137,13 @@ hook_install 40-inst-kpurge  /etc/kernel.d/post-install/
 hook_install 40-rm-kpurge  /etc/kernel.d/post-remove/
 hook_install 49-update-links  /etc/kernel.d/post-install/
 hook_install 49-repair-links /etc/kernel.d/post-remove/
-if [[ $disable_grub_hook = true ]]; then
-	chmod -x /etc/kernel.d/post-install/50-grub 2>/dev/null
-	chmod -x /etc/kernel.d/post-remove/50-grub 2>/dev/null
+echo "# /etc/vkh.conf, part of Void-Kernel-Hooks
+# This file automatically generated. DO NOT EDIT.
+#" > /etc/vkh.conf
+if [[ $grub_on = false ]]; then
+	echo "GRUB_ON=false" >> /etc/vkh.conf
 else
-	chmod 0750 /etc/kernel.d/post-install/50-grub 2>/dev/null
-	chmod 0750 /etc/kernel.d/post-remove/50-grub 2>/dev/null
+	echo "GRUB_ON=true" >> /etc/vkh.conf
 fi	
 ## Check PATH
 if grep -q "/usr/local/bin" <<< $PATH; then
@@ -184,7 +186,7 @@ fi
 rm -f /tmp/kern-series
 if xbps-query -l | grep -q 'kernel meta' ; then ##  Test for null to prevent error msg next
 	xbps-query -l | grep 'kernel meta' | awk '{ print $2 }' | xargs xbps-uhelper getpkgname > /tmp/kern-series
-	sed -i 's/$/ meta package/' /tmp/kern-series
+	sed -i 's/$/ meta-package/' /tmp/kern-series
 fi
 if xbps-query -l | grep 'linux' | grep 'series)' | grep -vq 'headers' ; then ## Test for null output
 	xbps-query -l | grep 'linux' | grep 'series)' | grep -v 'headers' | awk '{ print $2 }' | xargs xbps-uhelper getpkgname >> /tmp/kern-series
@@ -220,12 +222,12 @@ read yn
 echo "---------------------------------"
 if [[ $yn = [Yy] ]]; then
 	if grep -q 'no series' <<< $kdef_verbose ; then # no default
-		rm -f /etc/krnl-series-default
+		echo "DEFAULT_SERIES=\"no series\"" >> /etc/vkh.conf
 		kdefault=""
 	else
-		echo $kdef_verbose > /etc/krnl-series-default
+		echo "DEFAULT_SERIES=\"${kdef_verbose}\"" >> /etc/vkh.conf
 		kdefault=$(cut -d' ' -f1 <<< $kdef_verbose)	
-		if grep -q 'meta package' <<< $kdef_verbose ; then
+		if grep -q -- 'meta-package' <<< $kdef_verbose ; then
 			pkgname=$(xbps-query -x $kdefault | head -n1 | cut -d'>' -f1)
 		else
 			pkgname=$kdefault	
@@ -236,12 +238,17 @@ if [[ $yn = [Yy] ]]; then
 		[ ! -e "/boot/$VMLINUZ" ] && VMLINUZ="vmlinux-${pkgver}" # In case future "vmlinux" series
 		if [ ! -e "/boot/${INITRAMFS}" ] || [ ! -e "/boot/${VMLINUZ}" ]; then
 			echo "
-Matching kernel version or initramfs in /boot does not exist for $kdefault.
-Unable to set default. Package may need updated or is broken.
-Install will finish without default set, but you will need to run
-\"krnl-series-set-dflt\" separately after.
-"
+Matching kernel version or initramfs in /boot does not
+exist for $pkgname. Package may need updated or is broken.
+Please remove, reconfigure or re-install the xbps package.
+Default series will reset to \"no series\", and links
+will be to the bootable kernel most recently installed.
+Run \"krnl-series-set-dflt\" to change.
+
+Press <Enter> to continue..."
+			read yn
 			kdefault=""
+			sed -i "s/${kdef_verbose}/no series/" /etc/vkh.conf
 		else 
 			clear
 			echo "Setting default links:
@@ -268,16 +275,18 @@ if [[ $kdefault = "" ]]; then
 	clear
 	echo "Linking default to latest kernel in /boot
 " 
-	ls -c /boot/vmlinu* | grep -v '\-linux' > /tmp/vmlinuz
-	while IFS= read -r vmline; do
-    		versn_match=$(cut -d'-' -f2- <<< $vmline)
-		if [[ -e "/boot/initramfs-${versn_match}.img" ]]; then
-			ln -svf /boot/initramfs-${versn_match}.img /boot/initramfs-linux.img 
-			ln -svf $vmline /boot/vmlinuz-linux
+	# vmlinuz ctime is not updated on reinstalled kernels, but initramfs ctime is!
+	# Use ctime of initramfs to determine most recently installed/reinstalled
+	ls -c /boot/initramfs* 2>/dev/null | grep -v '\-linux' |  cut -d'-' -f2- | sed 's/.\{4\}$//' > /tmp/initfs
+	while IFS= read -r initver; do
+		VM_FROM_INIT=$(ls /boot/vmlinu[xz]-${initver} 2>/dev/null | head -n1)
+		if [[ -e $VM_FROM_INIT ]]; then
+			ln -svf /boot/initramfs-${initver}.img /boot/initramfs-linux.img 
+			ln -svf $VM_FROM_INIT /boot/vmlinuz-linux
 			break
 		fi
-	done < /tmp/vmlinuz
-	rm -f /tmp/vmlinuz
+	done < /tmp/initfs
+	rm -f /tmp/initfs
 fi
 ## End krnl-series-set-dflt first run
 echo "
@@ -300,7 +309,7 @@ create it (not necessary if grub uses a config file on another
 partition)."
 else # grub.cfg exists
 	run_grub_update=true
-	if [[ $disable_grub_hook = true ]]; then
+	if [[ $grub_on = false ]]; then
 		stanza_found=false 
 		if  grep -Fq "initramfs-linux.img" /boot/grub/grub.cfg ; then
 			ROOT_DEV=$(findmnt -no SOURCE /)
