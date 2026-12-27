@@ -1,5 +1,5 @@
 # Void-Kernel-Hooks
-Scripts specifically for Void Linux, to be placed in various /etc/kernel.d/ subdirectories and to link the most recently installed or upgraded kernel for a particular series or meta package to invariant names "vmlinuz-linux" and "initramfs-linux.img". This mimics the behavior of Arch linux for kernel upgrades. The default will link to the most recently installed/updated kernel for a chosen xbps package or meta-package, regardless of higher/lower version number. These scripts are provided under the GPL-3.0 license.
+Scripts specifically for Void Linux, to be placed in various /etc/kernel.d/ subdirectories and to link the most recently installed or upgraded kernel for a particular series or meta package to invariant names "vmlinuz-linux" and "initramfs-linux.img". This mimics the behavior of Arch linux for kernel upgrades. The default will link to the most recently installed/updated kernel for a chosen xbps package or meta-package, regardless of higher/lower version number. These scripts are provided under the GPL-3.0 license. **RE-INSTALL (running the updated "install.sh") IS REQUIRED when updating these files IF INSTALLED PRIOR TO 12/26/2026!**
 
 ## Recommended if any of the following apply
 - A desire to link default to the most recently installed or updated kernel, not the highest version number
